@@ -60,9 +60,9 @@ const experience = [
 ];
 
 const education = [
-  { date: 'Feb 2022 — Feb 2026', t: 'BSc in Computer Science & Engineering', o: 'Green University of Bangladesh, Dhaka' },
-  { date: 'Jun 2018 — May 2021', t: 'Higher Secondary Certificate (HSC)', o: 'Police Lines College, Bogura', gpa: 'GPA 5.00 / 5.00' },
-  { date: 'Jan 2015 — May 2017', t: 'Secondary School Certificate (SSC)', o: 'Hatibandha High School, Bogura', gpa: 'GPA 4.94 / 5.00' },
+  { date: '2022 — 2026', t: 'BSc in Computer Science & Engineering', o: 'Green University of Bangladesh, Dhaka' },
+  { date: '2018 — 2020', t: 'Higher Secondary Certificate (HSC)', o: 'Police Lines College, Bogura', gpa: 'GPA 5.00 / 5.00' },
+  { date: '2016 — 2018', t: 'Secondary School Certificate (SSC)', o: 'Hatibandha High School, Bogura', gpa: 'GPA 4.94 / 5.00' },
 ];
 
 const certs = [
