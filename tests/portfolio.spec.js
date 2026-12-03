@@ -25,6 +25,16 @@ test.describe('Page basics', () => {
     expect(testInfo['errors_'], 'no page or console errors').toEqual([]);
   });
 
+  test('profile photo is self-hosted and loads in the nav and profile card', async ({ page }) => {
+    await page.goto('/');
+    for (const sel of ['.brand img', '.avatar-wrap img']) {
+      const img = page.locator(sel);
+      await expect(img).toHaveAttribute('src', /^profile\.jpg/);
+      // naturalWidth is 0 when the file is missing or broken
+      await expect.poll(() => img.evaluate((el) => el.complete && el.naturalWidth)).toBeGreaterThan(0);
+    }
+  });
+
   test('self-hosted fonts load (no third-party font requests)', async ({ page }) => {
     const external = [];
     page.on('request', (r) => { if (/fonts\.(googleapis|gstatic)\.com/.test(r.url())) external.push(r.url()); });
@@ -329,6 +339,35 @@ test.describe('Motion layer', () => {
     await page.locator('.hero-cta .btn-accent').hover();
     await expect(page.locator('#cursorRing')).toHaveClass(/is-link/);
     await expect(page.locator('#hudX')).toHaveText(/^\d{4}$/);
+  });
+
+  test('scrolling right after load is not yanked back (ScrollTrigger refresh race)', async ({ page }) => {
+    await page.goto('/');
+    // a smooth scroll that starts right after load, like a visitor flicking down straight away
+    const target = await page.evaluate(() => {
+      const about = document.getElementById('about');
+      const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+      about.scrollIntoView({ behavior: 'smooth' });
+      return Math.round(about.getBoundingClientRect().top + scrollY - pad);
+    });
+    expect(target).toBeGreaterThan(300);
+    await page.waitForTimeout(3000);
+    expect(Math.abs((await page.evaluate(() => scrollY)) - target)).toBeLessThan(10);
+  });
+
+  test('toolkit orbit circles the profile card in order', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.floaters')).toHaveCount(0); // old scattered icons are gone
+    const badges = page.locator('#orbit .orbit-badge');
+    await expect(badges).toHaveText(['Postman', 'JMeter', 'k6', 'Playwright', 'Selenium', 'Jira', 'Newman', 'Git']);
+    await expect(page.locator('#orbit')).toHaveAttribute('aria-label', /Tools I use/);
+    const before = await badges.first().evaluate((el) => el.style.transform);
+    await page.waitForTimeout(800);
+    expect(await badges.first().evaluate((el) => el.style.transform)).not.toBe(before); // it moves
+    // some badges pass in front of the card, others behind it
+    const z = await badges.evaluateAll((els) => els.map((e) => e.style.zIndex));
+    expect(z).toContain('3');
+    expect(z).toContain('1');
   });
 
   test('project cards scan and open the repo when clicked', async ({ page, context }) => {

@@ -85,6 +85,84 @@
   }
   if (!bootDone) runBoot();
 
+  /* ---------------- 8. Toolkit orbit ----------------
+     Tool badges circle the base of the profile card on an ellipse.
+     Near side: in front, full size. Far side: behind the card, smaller and dim.
+     Runs only while the hero is on screen; reduced motion gets a still frame. */
+  (function toolkitOrbit() {
+    const host = q('#orbit'), card = q('#profileCard');
+    if (!host || !card) return;
+    const TOOLS = [
+      ['Postman', '#ff6c37'], ['JMeter', '#e5484d'], ['k6', '#7d64ff'], ['Playwright', '#2ead33'],
+      ['Selenium', '#43b02a'], ['Jira', '#2684ff'], ['Newman', '#ff9a6c'], ['Git', '#f05032'],
+    ];
+    const ring = document.createElement('div');
+    ring.className = 'orbit-ring';
+    host.appendChild(ring);
+    const badges = TOOLS.map(([name, c]) => {
+      const el = document.createElement('span');
+      el.className = 'orbit-badge';
+      el.style.setProperty('--c', c);
+      el.innerHTML = `<i></i>${name}`;
+      el.setAttribute('aria-hidden', 'true');
+      host.appendChild(el);
+      return el;
+    });
+
+    let cx = 0, cy = 0, rx = 0, ry = 0, sizes = [];
+    function layout() {
+      sizes = badges.map((b) => [b.offsetWidth, b.offsetHeight]);
+      const maxW = Math.max(...sizes.map((s) => s[0]));
+      const cr = card.getBoundingClientRect();
+      const stacked = card.offsetLeft < 40;                 // single-column (tablet / phone)
+      const rail = innerWidth > 1024 ? 70 : 10;             // keep clear of the scroll rail
+      const leftLimit = stacked ? 8 : cr.left - 40;         // don't run into the hero text
+      const midX = cr.left + cr.width / 2;
+      const room = Math.min(innerWidth - rail - midX, midX - leftLimit) - maxW / 2;
+      cx = card.offsetLeft + card.offsetWidth / 2;
+      cy = card.offsetTop + card.offsetHeight + 4;
+      rx = Math.max(110, Math.min(card.offsetWidth / 2 + 56, room));
+      ry = Math.max(38, Math.min(58, rx * 0.17));
+      ring.style.cssText = `width:${rx * 2}px;height:${ry * 2}px;transform:translate(${cx - rx}px,${cy - ry}px)`;
+    }
+
+    let angle = -Math.PI / 2, speed = 0.16, target = 0.16, fade = reduce ? 1 : 0, last = 0, running = false, visible = true;
+    function draw() {
+      const n = badges.length;
+      badges.forEach((b, i) => {
+        const t = angle + (i * Math.PI * 2) / n;
+        const depth = (Math.sin(t) + 1) / 2;            // 1 = nearest the viewer
+        const scale = 0.7 + 0.3 * depth;
+        const [w, h] = sizes[i];
+        const x = cx + rx * Math.cos(t) - w / 2, y = cy + ry * Math.sin(t) - h / 2;
+        b.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) scale(${scale.toFixed(3)})`;
+        b.style.opacity = (fade * (0.18 + 0.82 * depth * depth)).toFixed(3);
+        b.style.zIndex = Math.sin(t) > 0 ? 3 : 1;      // in front of / behind the card
+      });
+    }
+    function tick(now) {
+      if (!running) return;
+      const dt = Math.min(0.05, (now - (last || now)) / 1000);
+      last = now;
+      speed += (target - speed) * 0.05;
+      angle += dt * speed;
+      if (fade < 1 && bootDone) fade = Math.min(1, fade + dt * 0.9);
+      draw();
+      requestAnimationFrame(tick);
+    }
+    const start = () => { if (!running && visible && !document.hidden && !reduce) { running = true; last = 0; requestAnimationFrame(tick); } };
+    const stop = () => { running = false; };
+
+    const go = () => { layout(); draw(); start(); };
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(go); else go();
+    new ResizeObserver(() => { layout(); draw(); }).observe(host);
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; visible ? start() : stop(); }).observe(q('.hero') || host);
+    document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
+    // slow the orbit while the visitor looks at the card
+    card.addEventListener('pointerenter', () => { target = 0.05; });
+    card.addEventListener('pointerleave', () => { target = 0.16; });
+  })();
+
   if (reduce) { root.classList.remove('anim-pending'); return; }
 
   /* ---------------- 2. Lenis smooth scroll ---------------- */
@@ -207,9 +285,18 @@
     });
 
     // Keep trigger positions right when content height changes (filters, fonts, images)
-    let rt;
-    new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => ST.refresh(), 150); }).observe(q('main'));
-    if (document.fonts) document.fonts.ready.then(() => ST.refresh());
+    // ScrollTrigger.refresh() briefly scrolls to measure and can restore a stale position if it
+    // races a scroll that just happened, so only refresh when the page height really changed.
+    ST.config({ ignoreMobileResize: true });
+    let rt, lastH = document.documentElement.scrollHeight;
+    const refreshIfGrown = () => {
+      const h = document.documentElement.scrollHeight;
+      if (Math.abs(h - lastH) < 2) return;
+      lastH = h;
+      ST.refresh();
+    };
+    new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(refreshIfGrown, 150); }).observe(q('main'));
+    if (document.fonts) document.fonts.ready.then(refreshIfGrown);
   } else {
     root.classList.remove('anim-pending');
   }

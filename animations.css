@@ -154,3 +154,26 @@ html:not(.has-cursor) .cursor-ring { display: none !important; }
   .boot, .cursor-dot, .cursor-ring { display: none !important; }
   .project::after, .project > .scan-pass { display: none; }
 }
+
+/* ---------- Toolkit orbit (replaces the scattered floating icons) ----------
+   Badges travel an elliptical ring around the base of the profile card:
+   in front of the card on the near side, behind it (dim, smaller) on the far side.
+   .orbit must not create a stacking context so badges can interleave with the card. */
+.hero-grid > .profile-card { z-index: 2; }
+.orbit { position: absolute; inset: 0; pointer-events: none; }
+.orbit-ring {
+  position: absolute; left: 0; top: 0; border-radius: 50%; z-index: 1;
+  border: 1px dashed color-mix(in oklab, var(--accent) 35%, transparent);
+  box-shadow: 0 0 40px -10px color-mix(in oklab, var(--accent) 40%, transparent) inset;
+}
+.orbit-badge {
+  position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; gap: 7px;
+  padding: 6px 12px; border-radius: 999px; white-space: nowrap; opacity: 0;
+  font: 600 12.5px "Geist Mono", monospace; letter-spacing: .02em; color: var(--fg);
+  background: color-mix(in oklab, var(--surface) 90%, transparent); border: 1px solid var(--border-strong);
+  box-shadow: 0 8px 20px -10px #000c; backdrop-filter: blur(6px); will-change: transform, opacity;
+}
+.orbit-badge i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+@media (max-width: 680px) {
+  .orbit-badge { font-size: 11px; padding: 5px 10px; gap: 6px; }
+}
