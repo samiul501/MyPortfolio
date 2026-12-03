@@ -25,8 +25,16 @@ test.describe('Page basics', () => {
     expect(testInfo['errors_'], 'no page or console errors').toEqual([]);
   });
 
-  test('profile photo is self-hosted and loads in the nav and profile card', async ({ page }) => {
+  test('profile photo is self-hosted and loads in the nav, profile card and favicon', async ({ page, request }) => {
     await page.goto('/');
+    const icons = await page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll((ls) => ls.map((l) => l.getAttribute('href')));
+    expect(icons.length).toBeGreaterThan(0);
+    for (const href of icons) {
+      expect(href, 'favicon must not come from the old GitHub avatar').not.toMatch(/githubusercontent/);
+      const res = await request.get('/' + href);
+      expect(res.status(), href).toBe(200);
+      expect(res.headers()['content-type']).toMatch(/^image\//);
+    }
     for (const sel of ['.brand img', '.avatar-wrap img']) {
       const img = page.locator(sel);
       await expect(img).toHaveAttribute('src', /^profile\.jpg/);
